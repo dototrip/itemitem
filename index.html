@@ -14,7 +14,11 @@
   }
   main { max-width: 640px; margin: 0 auto; padding: 28px 16px 64px; }
   h1 { font-size: 26px; margin: 0 0 4px; color: #00418e; letter-spacing: .02em; }
-  .note { margin: 0 0 20px; font-size: 13px; color: #666; }
+  .note {
+    margin: 0 0 20px; font-size: 13px; color: #444;
+    border: 1px solid #b9cbe2; border-left: 4px solid #00418e;
+    border-radius: 10px; padding: 10px 12px; background: #f4f8fc;
+  }
   .progress-wrap { margin: 0 0 24px; }
   .progress-text { font-size: 14px; color: #00418e; font-weight: 700; margin-bottom: 6px; }
   .progress-bar { height: 8px; background: #e3ecf6; border-radius: 999px; overflow: hidden; }
@@ -65,7 +69,7 @@
 <body>
 <main>
   <h1>荷物リスト</h1>
-  <p class="note">チェックとメモは、このブラウザだけに保存されます。</p>
+  <p class="note">このページのチェックリストや新規メモはブラウザに保存されます。他の方に見られることはありません。</p>
 
   <div class="progress-wrap">
     <div class="progress-text" id="progressText">0 / 33</div>
