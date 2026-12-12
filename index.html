@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>荷物リスト</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: #fff; color: #1a1a1a;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    font-size: 16px; line-height: 1.6;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 28px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; color: #00418e; letter-spacing: .02em; }
+  .note { margin: 0 0 20px; font-size: 13px; color: #666; }
+  .progress-wrap { margin: 0 0 24px; }
+  .progress-text { font-size: 14px; color: #00418e; font-weight: 700; margin-bottom: 6px; }
+  .progress-bar { height: 8px; background: #e3ecf6; border-radius: 999px; overflow: hidden; }
+  .progress-fill { height: 100%; width: 0; background: #00418e; border-radius: 999px; transition: width .25s ease; }
+  section {
+    background: #fff; border: 1px solid #dbe5f1; border-radius: 16px;
+    padding: 16px 16px 8px; margin-bottom: 16px;
+    box-shadow: 0 1px 4px rgba(0,65,142,.06);
+  }
+  h2 { font-size: 17px; margin: 0 0 8px; color: #00418e; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { border-top: 1px solid #eef2f8; }
+  li:first-child { border-top: none; }
+  label.item {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 12px 2px; cursor: pointer; min-height: 48px;
+  }
+  label.item input[type="checkbox"] {
+    width: 24px; height: 24px; flex: 0 0 24px; margin: 1px 0 0;
+    accent-color: #00418e; cursor: pointer;
+  }
+  label.item span { flex: 1; }
+  label.item.done span { color: #999; text-decoration: line-through; }
+  .memo-form { display: flex; gap: 8px; margin: 4px 0 12px; }
+  .memo-form input[type="text"] {
+    flex: 1; min-width: 0; font-size: 16px; padding: 11px 12px;
+    border: 1px solid #b9cbe2; border-radius: 10px; background: #fff; color: #1a1a1a;
+  }
+  .memo-form input[type="text"]:focus { outline: 2px solid #00418e; outline-offset: 1px; border-color: #00418e; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 10px;
+    border: 1px solid #00418e; background: #00418e; color: #fff;
+    padding: 11px 18px; font-weight: 700;
+  }
+  button:active { opacity: .8; }
+  .memo-empty { color: #888; font-size: 14px; padding: 4px 2px 14px; margin: 0; }
+  .memo-row { display: flex; align-items: flex-start; gap: 4px; }
+  .memo-row label.item { flex: 1; min-width: 0; }
+  .memo-row .del {
+    flex: 0 0 auto; margin-top: 8px; padding: 6px 10px;
+    background: #fff; color: #00418e; font-size: 13px; font-weight: 400;
+  }
+  .reset {
+    display: block; margin: 24px auto 0; background: #fff; color: #00418e; font-weight: 400;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>荷物リスト</h1>
+  <p class="note">チェックとメモは、このブラウザだけに保存されます。</p>
+
+  <div class="progress-wrap">
+    <div class="progress-text" id="progressText">0 / 33</div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+
+  <div id="list"></div>
+
+  <section>
+    <h2>メモ</h2>
+    <div class="memo-form">
+      <input type="text" id="memoInput" placeholder="メモを追加" maxlength="200" autocomplete="off">
+      <button type="button" id="memoAdd">追加</button>
+    </div>
+    <ul id="memoList"></ul>
+    <p class="memo-empty" id="memoEmpty">まだメモはありません。</p>
+  </section>
+
+  <button type="button" class="reset" id="resetChecks">チェックを全部外す</button>
+</main>
+
+<script>
+(function () {
+  var CATEGORIES = [
+    { title: "衣類", items: [
+      "ベースレイヤー長袖×2（化繊ドライ＋中厚手メリノ）",
+      "ロングタイツ×2（うち1本は厚手）",
+      "フリース×2（グリッド＋厚手）",
+      "化繊インサレーション×1、厚手ダウン×1",
+      "ハードシェル上下×1、冬用ソフトシェルパンツ×1",
+      "手袋3層（インナー＋中厚＋オーバーミトン）＋予備",
+      "厚手ウールソックス×3、防水靴下×1",
+      "ニット帽、ネックウォーマー、バラクラバ",
+      "街歩き用：裏起毛パンツ、普段着×2日分、下着×3日分、部屋着・パジャマ",
+      "温泉用タオル"
+    ]},
+    { title: "装備（登山・スノーシュー・カヌー）", items: [
+      "冬山靴、12本爪アイゼン、ピッケル",
+      "ロングゲイター",
+      "ゴーグル、サングラス",
+      "ザック（30L前後）＋ザックカバー",
+      "スノーシューとポール（レンタル予定なら予約確認）",
+      "ヘッドランプ＋予備電池",
+      "サーモス（温かい飲み物）、行動食・非常食",
+      "エマージェンシーシート、ホイッスル",
+      "モバイルバッテリー（寒さ対策）、オフライン地図ダウンロード済み",
+      "カヌー用：着替え一式（防水袋）、防水スマホケース、靴下用カイロ＋貼るカイロ多め"
+    ]},
+    { title: "共通・その他", items: [
+      "運転免許証（レンタカー必須）、ETCカード",
+      "充電器・ケーブル類",
+      "洗面道具、リップクリーム、日焼け止め（雪焼け対策）",
+      "常備薬、絆創膏",
+      "ビニール袋・ジップ袋（濡れ物分け）",
+      "現金少し（山間部はカード不可の店あり）",
+      "航空券・レンタカー・宿の予約控え（スマホで可）",
+      "サウナハット",
+      "水着？"
+    ]},
+    { title: "車", items: [
+      "タオル",
+      "ブランケット",
+      "スノーブラシ",
+      "濡れたもの入れる大きめの防水袋"
+    ]}
+  ];
+
+  var CHECKS_KEY = "itemitem-checks-v1";
+  var MEMOS_KEY = "itemitem-memos-v1";
+
+  function load(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+
+  var checks = load(CHECKS_KEY, {});
+  if (!checks || typeof checks !== "object" || Array.isArray(checks)) checks = {};
+  var memos = load(MEMOS_KEY, []);
+  if (!Array.isArray(memos)) memos = [];
+
+  var listEl = document.getElementById("list");
+  var total = 0;
+  var checkboxes = [];
+
+  CATEGORIES.forEach(function (cat, ci) {
+    var section = document.createElement("section");
+    var h2 = document.createElement("h2");
+    h2.textContent = cat.title;
+    section.appendChild(h2);
+    var ul = document.createElement("ul");
+    cat.items.forEach(function (text, ii) {
+      total++;
+      var id = "c" + ci + "-" + ii;
+      var li = document.createElement("li");
+      var label = document.createElement("label");
+      label.className = "item";
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = !!checks[id];
+      if (box.checked) label.classList.add("done");
+      box.addEventListener("change", function () {
+        if (box.checked) checks[id] = true; else delete checks[id];
+        save(CHECKS_KEY, checks);
+        label.classList.toggle("done", box.checked);
+        updateProgress();
+      });
+      var span = document.createElement("span");
+      span.textContent = text;
+      label.appendChild(box);
+      label.appendChild(span);
+      li.appendChild(label);
+      ul.appendChild(li);
+      checkboxes.push(box);
+    });
+    section.appendChild(ul);
+    listEl.appendChild(section);
+  });
+
+  function updateProgress() {
+    var done = checkboxes.filter(function (b) { return b.checked; }).length;
+    document.getElementById("progressText").textContent = done + " / " + total;
+    document.getElementById("progressFill").style.width = (total ? (done / total * 100) : 0) + "%";
+  }
+  updateProgress();
+
+  document.getElementById("resetChecks").addEventListener("click", function () {
+    if (!confirm("チェックを全部外しますか？")) return;
+    checks = {};
+    save(CHECKS_KEY, checks);
+    checkboxes.forEach(function (b) {
+      b.checked = false;
+      b.closest("label").classList.remove("done");
+    });
+    updateProgress();
+  });
+
+  var memoInput = document.getElementById("memoInput");
+  var memoList = document.getElementById("memoList");
+  var memoEmpty = document.getElementById("memoEmpty");
+
+  function renderMemos() {
+    memoList.innerHTML = "";
+    memoEmpty.style.display = memos.length ? "none" : "block";
+    memos.forEach(function (memo, index) {
+      var li = document.createElement("li");
+      li.className = "memo-row";
+      var label = document.createElement("label");
+      label.className = "item" + (memo.done ? " done" : "");
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = !!memo.done;
+      box.addEventListener("change", function () {
+        memos[index].done = box.checked;
+        save(MEMOS_KEY, memos);
+        label.classList.toggle("done", box.checked);
+      });
+      var span = document.createElement("span");
+      span.textContent = memo.text;
+      label.appendChild(box);
+      label.appendChild(span);
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "del";
+      del.textContent = "削除";
+      del.setAttribute("aria-label", "メモを削除");
+      del.addEventListener("click", function () {
+        memos.splice(index, 1);
+        save(MEMOS_KEY, memos);
+        renderMemos();
+      });
+      li.appendChild(label);
+      li.appendChild(del);
+      memoList.appendChild(li);
+    });
+  }
+
+  function addMemo() {
+    var text = memoInput.value.trim();
+    if (!text) return;
+    memos.push({ text: text, done: false });
+    save(MEMOS_KEY, memos);
+    memoInput.value = "";
+    renderMemos();
+    memoInput.focus();
+  }
+
+  document.getElementById("memoAdd").addEventListener("click", addMemo);
+  memoInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); addMemo(); }
+  });
+  renderMemos();
+})();
+</script>
+</body>
+</html>
